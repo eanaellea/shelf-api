@@ -1,0 +1,88 @@
+package dev.anaelleea.shelfapi.application
+
+import dev.anaelleea.shelfapi.application.port.LegoSetRepository
+import dev.anaelleea.shelfapi.application.port.LegoThemeRepository
+import dev.anaelleea.shelfapi.application.port.SetCatalog
+import dev.anaelleea.shelfapi.domain.LegoSet
+import dev.anaelleea.shelfapi.domain.LegoSetAlreadyExistsException
+import dev.anaelleea.shelfapi.domain.LegoSetNotFoundException
+import dev.anaelleea.shelfapi.domain.LegoSetNotOnWishlistException
+import dev.anaelleea.shelfapi.domain.LegoSetStatus
+import dev.anaelleea.shelfapi.domain.UnknownLegoSetException
+import dev.anaelleea.shelfapi.domain.User
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+@Transactional(readOnly = true)
+class LegoSetService(
+    private val legoSets: LegoSetRepository,
+    private val themes: LegoThemeRepository,
+    private val catalog: SetCatalog,
+) {
+
+    fun findAll(user: User, status: LegoSetStatus?, pageable: Pageable): Page<LegoSet> =
+        legoSets.findAll(user, status, pageable)
+
+    fun find(user: User, setNumber: String): LegoSet = getOrThrow(user, normalize(setNumber))
+
+    // Not transactional: Rebrickable calls shouldn't hold a database connection open.
+    // Each repository call runs in its own transaction.
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun add(user: User, setNumber: String, status: LegoSetStatus): LegoSet {
+        val normalized = normalize(setNumber)
+        if (legoSets.exists(user, normalized)) throw LegoSetAlreadyExistsException(normalized)
+
+        val catalogSet = catalog.findSet(normalized) ?: throw UnknownLegoSetException(normalized)
+        val theme = themes.findById(catalogSet.themeId)
+            ?: themes.save(catalog.findTheme(catalogSet.themeId) ?: throw UnknownLegoSetException(normalized))
+
+        val legoSet = LegoSet(
+            setNumber = catalogSet.setNumber,
+            name = catalogSet.name,
+            theme = theme,
+            releaseYear = catalogSet.releaseYear.toShort(),
+            pieceCount = catalogSet.pieceCount,
+            imageUrl = catalogSet.imageUrl,
+            status = status,
+        )
+        return legoSets.add(user, legoSet)
+    }
+
+    @Transactional
+    fun updateStatus(user: User, setNumber: String, status: LegoSetStatus): LegoSet {
+        val normalized = normalize(setNumber)
+        return legoSets.updateStatus(user, normalized, status) ?: throw LegoSetNotFoundException(normalized)
+    }
+
+    /**
+     * WISHLIST -> GIFTED in one conditional update, so when two guests gift the same set at once,
+     * only the first succeeds and the second gets a conflict.
+     */
+    @Transactional
+    fun gift(user: User, setNumber: String): LegoSet {
+        val normalized = normalize(setNumber)
+        if (!legoSets.updateStatusIf(user, normalized, from = LegoSetStatus.WISHLIST, to = LegoSetStatus.GIFTED)) {
+            getOrThrow(user, normalized) // not found when the set isn't on the shelf
+            throw LegoSetNotOnWishlistException(normalized)
+        }
+        return getOrThrow(user, normalized)
+    }
+
+    @Transactional
+    fun delete(user: User, setNumber: String) {
+        val normalized = normalize(setNumber)
+        if (!legoSets.delete(user, normalized)) throw LegoSetNotFoundException(normalized)
+    }
+
+    private fun getOrThrow(user: User, setNumber: String): LegoSet =
+        legoSets.find(user, setNumber) ?: throw LegoSetNotFoundException(setNumber)
+
+    /** "10281" -> "10281-1": Rebrickable needs the variant suffix, and most sets only have variant 1. */
+    private fun normalize(setNumber: String): String =
+        setNumber.trim().let { if ('-' in it) it else "$it-1" }
+
+}
