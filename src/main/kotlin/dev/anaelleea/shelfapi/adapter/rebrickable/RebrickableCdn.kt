@@ -1,5 +1,6 @@
 package dev.anaelleea.shelfapi.adapter.rebrickable
 
+import dev.anaelleea.shelfapi.application.port.THUMBNAIL_PIXELS
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.service.annotation.GetExchange
@@ -26,5 +27,5 @@ interface RebrickableCdn {
 
 }
 
-/** Big enough for the app's largest set image (160 logical pixels) on a 3x screen. */
-const val THUMBNAIL_SIZE = "500x500p"
+/** Rebrickable's name for an image at most [THUMBNAIL_PIXELS] wide and high. */
+const val THUMBNAIL_SIZE = "${THUMBNAIL_PIXELS}x${THUMBNAIL_PIXELS}p"
