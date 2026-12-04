@@ -2,14 +2,14 @@ package dev.anaelleea.shelfapi.adapter.web
 
 import dev.anaelleea.shelfapi.ADMIN_UID_PROPERTY
 import dev.anaelleea.shelfapi.TestcontainersConfiguration
-import dev.anaelleea.shelfapi.adapter.persistence.LegoSetRepository
-import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeRepository
-import dev.anaelleea.shelfapi.adapter.persistence.UserRepository
+import dev.anaelleea.shelfapi.adapter.persistence.LegoSetJpaRepository
+import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeJpaRepository
+import dev.anaelleea.shelfapi.adapter.persistence.UserEntity
+import dev.anaelleea.shelfapi.adapter.persistence.UserJpaRepository
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableApi
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableSet
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableTheme
 import dev.anaelleea.shelfapi.asUser
-import dev.anaelleea.shelfapi.domain.User
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -33,9 +33,9 @@ import org.springframework.web.client.HttpClientErrorException
 @Import(TestcontainersConfiguration::class)
 class ShelfControllerTests @Autowired constructor(
     private val mvc: MockMvcTester,
-    private val legoSets: LegoSetRepository,
-    private val themes: LegoThemeRepository,
-    private val users: UserRepository,
+    private val legoSets: LegoSetJpaRepository,
+    private val themes: LegoThemeJpaRepository,
+    private val users: UserJpaRepository,
 ) {
 
     @MockitoBean
@@ -51,8 +51,8 @@ class ShelfControllerTests @Autowired constructor(
         legoSets.deleteAll()
         themes.deleteAll()
         users.deleteAll()
-        users.save(User(alice, "alice"))
-        users.save(User(bob, "bob"))
+        users.save(UserEntity(alice, "alice"))
+        users.save(UserEntity(bob, "bob"))
         given(rebrickable.getSet("10281-1"))
             .willReturn(RebrickableSet("10281-1", "Bonsai Tree", 2021, 721, 878, bonsaiImage))
         given(rebrickable.getSet("10311-1"))

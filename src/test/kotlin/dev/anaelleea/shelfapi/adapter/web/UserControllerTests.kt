@@ -2,11 +2,11 @@ package dev.anaelleea.shelfapi.adapter.web
 
 import dev.anaelleea.shelfapi.ADMIN_UID_PROPERTY
 import dev.anaelleea.shelfapi.TestcontainersConfiguration
-import dev.anaelleea.shelfapi.adapter.persistence.LegoSetRepository
-import dev.anaelleea.shelfapi.adapter.persistence.UserRepository
+import dev.anaelleea.shelfapi.adapter.persistence.LegoSetJpaRepository
+import dev.anaelleea.shelfapi.adapter.persistence.UserEntity
+import dev.anaelleea.shelfapi.adapter.persistence.UserJpaRepository
 import dev.anaelleea.shelfapi.asAdmin
 import dev.anaelleea.shelfapi.asUser
-import dev.anaelleea.shelfapi.domain.User
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -23,8 +23,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester
 @Import(TestcontainersConfiguration::class)
 class UserControllerTests @Autowired constructor(
     private val mvc: MockMvcTester,
-    private val legoSets: LegoSetRepository,
-    private val users: UserRepository,
+    private val legoSets: LegoSetJpaRepository,
+    private val users: UserJpaRepository,
 ) {
 
     @BeforeEach
@@ -63,7 +63,7 @@ class UserControllerTests @Autowired constructor(
 
     @Test
     fun `reserves inviting users to the admin`() {
-        users.save(User("alice-uid", "alice"))
+        users.save(UserEntity("alice-uid", "alice"))
 
         assertThat(invite("bob-uid", "bob")).hasStatus(HttpStatus.UNAUTHORIZED)
         assertThat(invite("bob-uid", "bob").with(asUser("alice-uid"))).hasStatus(HttpStatus.FORBIDDEN)

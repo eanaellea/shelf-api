@@ -1,8 +1,8 @@
 package dev.anaelleea.shelfapi.application
 
-import dev.anaelleea.shelfapi.adapter.persistence.LegoSetRepository
-import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeRepository
 import dev.anaelleea.shelfapi.adapter.web.CatalogSetResponse
+import dev.anaelleea.shelfapi.application.port.LegoSetRepository
+import dev.anaelleea.shelfapi.application.port.LegoThemeRepository
 import dev.anaelleea.shelfapi.application.port.SetCatalog
 import dev.anaelleea.shelfapi.domain.User
 import org.springframework.stereotype.Service

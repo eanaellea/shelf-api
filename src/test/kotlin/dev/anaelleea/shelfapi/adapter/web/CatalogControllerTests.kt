@@ -2,18 +2,18 @@ package dev.anaelleea.shelfapi.adapter.web
 
 import dev.anaelleea.shelfapi.ADMIN_UID_PROPERTY
 import dev.anaelleea.shelfapi.TestcontainersConfiguration
-import dev.anaelleea.shelfapi.adapter.persistence.LegoSetRepository
-import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeRepository
-import dev.anaelleea.shelfapi.adapter.persistence.UserRepository
+import dev.anaelleea.shelfapi.adapter.persistence.LegoSetEntity
+import dev.anaelleea.shelfapi.adapter.persistence.LegoSetJpaRepository
+import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeEntity
+import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeJpaRepository
+import dev.anaelleea.shelfapi.adapter.persistence.UserEntity
+import dev.anaelleea.shelfapi.adapter.persistence.UserJpaRepository
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableApi
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickablePage
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableSet
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableTheme
 import dev.anaelleea.shelfapi.asUser
-import dev.anaelleea.shelfapi.domain.LegoSet
 import dev.anaelleea.shelfapi.domain.LegoSetStatus
-import dev.anaelleea.shelfapi.domain.LegoTheme
-import dev.anaelleea.shelfapi.domain.User
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -36,9 +36,9 @@ import org.springframework.web.client.ResourceAccessException
 @Import(TestcontainersConfiguration::class)
 class CatalogControllerTests @Autowired constructor(
     private val mvc: MockMvcTester,
-    private val legoSets: LegoSetRepository,
-    private val themes: LegoThemeRepository,
-    private val users: UserRepository,
+    private val legoSets: LegoSetJpaRepository,
+    private val themes: LegoThemeJpaRepository,
+    private val users: UserJpaRepository,
 ) {
 
     @MockitoBean
@@ -46,14 +46,14 @@ class CatalogControllerTests @Autowired constructor(
 
     private val bonsaiImage = "https://cdn.rebrickable.com/media/sets/10281-1/148031.jpg"
 
-    private lateinit var alice: User
+    private lateinit var alice: UserEntity
 
     @BeforeEach
     fun setUp() {
         legoSets.deleteAll()
         themes.deleteAll()
         users.deleteAll()
-        alice = users.save(User("alice-uid", "alice"))
+        alice = users.save(UserEntity("alice-uid", "alice"))
         given(rebrickable.searchSets("botanical", "-year", 20)).willReturn(
             RebrickablePage(
                 listOf(
@@ -69,10 +69,10 @@ class CatalogControllerTests @Autowired constructor(
 
     @Test
     fun `searches Rebrickable and marks sets already on my shelf`() {
-        val theme = themes.save(LegoTheme(721, "Botanical Collection"))
-        val bob = users.save(User("bob-uid", "bob"))
-        legoSets.save(LegoSet(alice, "10281-1", "Bonsai Tree", theme, 2021, 878, bonsaiImage, LegoSetStatus.BUILT))
-        legoSets.save(LegoSet(bob, "10311-1", "Orchid", theme, 2022, 608, null, LegoSetStatus.BUILT)) // not on my shelf
+        val theme = themes.save(LegoThemeEntity(721, "Botanical Collection"))
+        val bob = users.save(UserEntity("bob-uid", "bob"))
+        legoSets.save(LegoSetEntity(alice, "10281-1", "Bonsai Tree", theme, 2021, 878, bonsaiImage, LegoSetStatus.BUILT))
+        legoSets.save(LegoSetEntity(bob, "10311-1", "Orchid", theme, 2022, 608, null, LegoSetStatus.BUILT)) // not on my shelf
 
         assertThat(search("botanical")).hasStatusOk().bodyJson().isLenientlyEqualTo(
             """

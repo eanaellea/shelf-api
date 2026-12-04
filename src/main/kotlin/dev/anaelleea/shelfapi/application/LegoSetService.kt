@@ -1,11 +1,11 @@
 package dev.anaelleea.shelfapi.application
 
-import dev.anaelleea.shelfapi.adapter.persistence.LegoSetRepository
-import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeRepository
 import dev.anaelleea.shelfapi.adapter.web.AddLegoSetRequest
 import dev.anaelleea.shelfapi.adapter.web.LegoSetResponse
 import dev.anaelleea.shelfapi.adapter.web.UpdateLegoSetRequest
 import dev.anaelleea.shelfapi.adapter.web.toResponse
+import dev.anaelleea.shelfapi.application.port.LegoSetRepository
+import dev.anaelleea.shelfapi.application.port.LegoThemeRepository
 import dev.anaelleea.shelfapi.application.port.SetCatalog
 import dev.anaelleea.shelfapi.domain.LegoSet
 import dev.anaelleea.shelfapi.domain.LegoSetAlreadyExistsException
@@ -14,14 +14,11 @@ import dev.anaelleea.shelfapi.domain.LegoSetNotOnWishlistException
 import dev.anaelleea.shelfapi.domain.LegoSetStatus
 import dev.anaelleea.shelfapi.domain.UnknownLegoSetException
 import dev.anaelleea.shelfapi.domain.User
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
-import java.time.Instant
 
 @Service
 @Transactional(readOnly = true)
@@ -31,26 +28,23 @@ class LegoSetService(
     private val catalog: SetCatalog,
 ) {
 
-    fun findAll(user: User, status: LegoSetStatus?, pageable: Pageable): Page<LegoSetResponse> {
-        val page = if (status == null) legoSets.findAllByUser(user, pageable) else legoSets.findAllByUserAndStatus(user, status, pageable)
-        return page.map { it.toResponse() }
-    }
+    fun findAll(user: User, status: LegoSetStatus?, pageable: Pageable): Page<LegoSetResponse> =
+        legoSets.findAll(user, status, pageable).map { it.toResponse() }
 
     fun find(user: User, setNumber: String): LegoSetResponse = getOrThrow(user, normalize(setNumber)).toResponse()
 
     // Not transactional: Rebrickable calls shouldn't hold a database connection open.
-    // Each repository save runs in its own transaction.
+    // Each repository call runs in its own transaction.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun add(user: User, request: AddLegoSetRequest): LegoSetResponse {
         val setNumber = normalize(request.setNumber)
-        if (legoSets.existsByUserAndSetNumber(user, setNumber)) throw LegoSetAlreadyExistsException(setNumber)
+        if (legoSets.exists(user, setNumber)) throw LegoSetAlreadyExistsException(setNumber)
 
         val catalogSet = catalog.findSet(setNumber) ?: throw UnknownLegoSetException(setNumber)
-        val theme = themes.findByIdOrNull(catalogSet.themeId)
+        val theme = themes.findById(catalogSet.themeId)
             ?: themes.save(catalog.findTheme(catalogSet.themeId) ?: throw UnknownLegoSetException(setNumber))
 
         val legoSet = LegoSet(
-            user = user,
             setNumber = catalogSet.setNumber,
             name = catalogSet.name,
             theme = theme,
@@ -59,18 +53,14 @@ class LegoSetService(
             imageUrl = catalogSet.imageUrl,
             status = request.status,
         )
-        return try {
-            legoSets.saveAndFlush(legoSet).toResponse()
-        } catch (e: DataIntegrityViolationException) {
-            throw LegoSetAlreadyExistsException(setNumber) // added concurrently
-        }
+        return legoSets.add(user, legoSet).toResponse()
     }
 
     @Transactional
     fun update(user: User, setNumber: String, request: UpdateLegoSetRequest): LegoSetResponse {
-        val legoSet = getOrThrow(user, normalize(setNumber))
-        legoSet.status = request.status
-        return legoSets.saveAndFlush(legoSet).toResponse()
+        val normalized = normalize(setNumber)
+        val legoSet = legoSets.updateStatus(user, normalized, request.status) ?: throw LegoSetNotFoundException(normalized)
+        return legoSet.toResponse()
     }
 
     /**
@@ -80,7 +70,7 @@ class LegoSetService(
     @Transactional
     fun gift(user: User, setNumber: String): LegoSetResponse {
         val normalized = normalize(setNumber)
-        if (legoSets.updateStatusIf(user, normalized, from = LegoSetStatus.WISHLIST, to = LegoSetStatus.GIFTED, now = Instant.now()) == 0) {
+        if (!legoSets.updateStatusIf(user, normalized, from = LegoSetStatus.WISHLIST, to = LegoSetStatus.GIFTED)) {
             getOrThrow(user, normalized) // 404 when the set isn't on the shelf
             throw LegoSetNotOnWishlistException(normalized)
         }
@@ -89,11 +79,12 @@ class LegoSetService(
 
     @Transactional
     fun delete(user: User, setNumber: String) {
-        legoSets.delete(getOrThrow(user, normalize(setNumber)))
+        val normalized = normalize(setNumber)
+        if (!legoSets.delete(user, normalized)) throw LegoSetNotFoundException(normalized)
     }
 
     private fun getOrThrow(user: User, setNumber: String): LegoSet =
-        legoSets.findByUserAndSetNumber(user, setNumber) ?: throw LegoSetNotFoundException(setNumber)
+        legoSets.find(user, setNumber) ?: throw LegoSetNotFoundException(setNumber)
 
     /** "10281" -> "10281-1": Rebrickable needs the variant suffix, and most sets only have variant 1. */
     private fun normalize(setNumber: String): String =

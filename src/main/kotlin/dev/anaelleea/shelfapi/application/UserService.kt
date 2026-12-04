@@ -1,15 +1,14 @@
 package dev.anaelleea.shelfapi.application
 
-import dev.anaelleea.shelfapi.adapter.persistence.UserRepository
 import dev.anaelleea.shelfapi.adapter.web.CreateUserRequest
 import dev.anaelleea.shelfapi.adapter.web.UserResponse
 import dev.anaelleea.shelfapi.adapter.web.toResponse
+import dev.anaelleea.shelfapi.application.port.UserRepository
 import dev.anaelleea.shelfapi.domain.HandleTakenException
 import dev.anaelleea.shelfapi.domain.ShelfNotFoundException
 import dev.anaelleea.shelfapi.domain.User
 import dev.anaelleea.shelfapi.domain.UserAlreadyExistsException
 import dev.anaelleea.shelfapi.domain.UserNotInvitedException
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -30,11 +29,7 @@ class UserService(private val users: UserRepository) {
         if (users.existsByFirebaseUid(request.firebaseUid)) throw UserAlreadyExistsException(request.firebaseUid)
         if (users.existsByHandle(request.handle)) throw HandleTakenException(request.handle)
 
-        return try {
-            users.saveAndFlush(User(request.firebaseUid, request.handle)).toResponse()
-        } catch (e: DataIntegrityViolationException) {
-            throw UserAlreadyExistsException(request.firebaseUid) // invited concurrently, e.g. a double-click
-        }
+        return users.add(request.firebaseUid, request.handle).toResponse()
     }
 
 }

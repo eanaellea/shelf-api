@@ -1,13 +1,12 @@
 package dev.anaelleea.shelfapi.adapter.persistence
 
-import dev.anaelleea.shelfapi.domain.User
 import org.springframework.data.jpa.repository.JpaRepository
 
-interface UserRepository : JpaRepository<User, Long> {
+interface UserJpaRepository : JpaRepository<UserEntity, Long> {
 
-    fun findByFirebaseUid(firebaseUid: String): User?
+    fun findByFirebaseUid(firebaseUid: String): UserEntity?
 
-    fun findByHandle(handle: String): User?
+    fun findByHandle(handle: String): UserEntity?
 
     fun existsByFirebaseUid(firebaseUid: String): Boolean
 
