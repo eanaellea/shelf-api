@@ -1,9 +1,9 @@
 package dev.anaelleea.shelfapi.application
 
-import dev.anaelleea.shelfapi.adapter.web.CatalogSetResponse
 import dev.anaelleea.shelfapi.application.port.LegoSetRepository
 import dev.anaelleea.shelfapi.application.port.LegoThemeRepository
 import dev.anaelleea.shelfapi.application.port.SetCatalog
+import dev.anaelleea.shelfapi.domain.CatalogSearchResult
 import dev.anaelleea.shelfapi.domain.User
 import org.springframework.stereotype.Service
 
@@ -16,7 +16,7 @@ class CatalogService(
 ) {
 
     /** Searches Rebrickable, flagging the sets already on [user]'s shelf. */
-    fun search(user: User, query: String): List<CatalogSetResponse> {
+    fun search(user: User, query: String): List<CatalogSearchResult> {
         if (query.isBlank()) return emptyList()
 
         val results = catalog.search(query.trim())
@@ -24,13 +24,9 @@ class CatalogService(
         val owned = legoSets.findSetNumbersIn(user, results.map { it.setNumber }).toSet()
 
         return results.map {
-            CatalogSetResponse(
-                setNumber = it.setNumber,
-                name = it.name,
-                theme = themeNames[it.themeId],
-                releaseYear = it.releaseYear,
-                pieceCount = it.pieceCount,
-                imageUrl = it.imageUrl,
+            CatalogSearchResult(
+                set = it,
+                themeName = themeNames[it.themeId],
                 owned = it.setNumber in owned,
             )
         }

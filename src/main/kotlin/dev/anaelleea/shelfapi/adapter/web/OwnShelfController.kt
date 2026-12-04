@@ -42,17 +42,17 @@ class OwnShelfController(
         principal: Principal,
         @RequestParam status: LegoSetStatus?,
         @PageableDefault(size = 20, sort = ["addedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
-    ) = PagedModel(service.findAll(users.getByFirebaseUid(principal.name), status, pageable))
+    ) = PagedModel(service.findAll(users.getByFirebaseUid(principal.name), status, pageable).map { it.toResponse() })
 
     @GetMapping("/{setNumber}")
     @Operation(summary = "Get one of my sets by its set number")
     fun get(principal: Principal, @PathVariable setNumber: String) =
-        service.find(users.getByFirebaseUid(principal.name), setNumber)
+        service.find(users.getByFirebaseUid(principal.name), setNumber).toResponse()
 
     @PostMapping
     @Operation(summary = "Add a set to my shelf, with its details fetched from Rebrickable")
     fun add(principal: Principal, @Valid @RequestBody request: AddLegoSetRequest): ResponseEntity<LegoSetResponse> {
-        val added = service.add(users.getByFirebaseUid(principal.name), request)
+        val added = service.add(users.getByFirebaseUid(principal.name), request.setNumber, request.status).toResponse()
         val location = ServletUriComponentsBuilder.fromCurrentRequest()
             .path("/{setNumber}").buildAndExpand(added.setNumber).toUri()
         return ResponseEntity.created(location).body(added)
@@ -64,7 +64,7 @@ class OwnShelfController(
         principal: Principal,
         @PathVariable setNumber: String,
         @Valid @RequestBody request: UpdateLegoSetRequest,
-    ) = service.update(users.getByFirebaseUid(principal.name), setNumber, request)
+    ) = service.updateStatus(users.getByFirebaseUid(principal.name), setNumber, request.status).toResponse()
 
     @DeleteMapping("/{setNumber}")
     @Operation(summary = "Remove a set from my shelf")

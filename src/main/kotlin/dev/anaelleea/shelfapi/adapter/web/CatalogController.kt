@@ -23,6 +23,6 @@ class CatalogController(
     @Operation(summary = "Search Rebrickable for sets, newest first, flagging the ones already on my shelf")
     @SecurityRequirement(name = "firebase")
     fun searchSets(principal: Principal, @RequestParam search: String) =
-        service.search(users.getByFirebaseUid(principal.name), search)
+        service.search(users.getByFirebaseUid(principal.name), search).map { it.toResponse() }
 
 }

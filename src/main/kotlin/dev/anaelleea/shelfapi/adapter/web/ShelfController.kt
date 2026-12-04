@@ -31,17 +31,17 @@ class ShelfController(
         @PathVariable handle: String,
         @RequestParam status: LegoSetStatus?,
         @PageableDefault(size = 20, sort = ["addedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
-    ) = PagedModel(service.findAll(users.getByHandle(handle), status, pageable))
+    ) = PagedModel(service.findAll(users.getByHandle(handle), status, pageable).map { it.toResponse() })
 
     @GetMapping("/{setNumber}")
     @Operation(summary = "Get a set on a shelf by its set number")
     fun get(@PathVariable handle: String, @PathVariable setNumber: String) =
-        service.find(users.getByHandle(handle), setNumber)
+        service.find(users.getByHandle(handle), setNumber).toResponse()
 
     /** Lets a guest claim a wishlisted set as their gift, so nobody else buys it too. */
     @PostMapping("/{setNumber}/gift")
     @Operation(summary = "Mark a wishlisted set as gifted")
     fun gift(@PathVariable handle: String, @PathVariable setNumber: String) =
-        service.gift(users.getByHandle(handle), setNumber)
+        service.gift(users.getByHandle(handle), setNumber).toResponse()
 
 }

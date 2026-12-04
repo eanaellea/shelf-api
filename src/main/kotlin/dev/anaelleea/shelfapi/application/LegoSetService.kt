@@ -1,9 +1,5 @@
 package dev.anaelleea.shelfapi.application
 
-import dev.anaelleea.shelfapi.adapter.web.AddLegoSetRequest
-import dev.anaelleea.shelfapi.adapter.web.LegoSetResponse
-import dev.anaelleea.shelfapi.adapter.web.UpdateLegoSetRequest
-import dev.anaelleea.shelfapi.adapter.web.toResponse
 import dev.anaelleea.shelfapi.application.port.LegoSetRepository
 import dev.anaelleea.shelfapi.application.port.LegoThemeRepository
 import dev.anaelleea.shelfapi.application.port.SetCatalog
@@ -28,21 +24,21 @@ class LegoSetService(
     private val catalog: SetCatalog,
 ) {
 
-    fun findAll(user: User, status: LegoSetStatus?, pageable: Pageable): Page<LegoSetResponse> =
-        legoSets.findAll(user, status, pageable).map { it.toResponse() }
+    fun findAll(user: User, status: LegoSetStatus?, pageable: Pageable): Page<LegoSet> =
+        legoSets.findAll(user, status, pageable)
 
-    fun find(user: User, setNumber: String): LegoSetResponse = getOrThrow(user, normalize(setNumber)).toResponse()
+    fun find(user: User, setNumber: String): LegoSet = getOrThrow(user, normalize(setNumber))
 
     // Not transactional: Rebrickable calls shouldn't hold a database connection open.
     // Each repository call runs in its own transaction.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    fun add(user: User, request: AddLegoSetRequest): LegoSetResponse {
-        val setNumber = normalize(request.setNumber)
-        if (legoSets.exists(user, setNumber)) throw LegoSetAlreadyExistsException(setNumber)
+    fun add(user: User, setNumber: String, status: LegoSetStatus): LegoSet {
+        val normalized = normalize(setNumber)
+        if (legoSets.exists(user, normalized)) throw LegoSetAlreadyExistsException(normalized)
 
-        val catalogSet = catalog.findSet(setNumber) ?: throw UnknownLegoSetException(setNumber)
+        val catalogSet = catalog.findSet(normalized) ?: throw UnknownLegoSetException(normalized)
         val theme = themes.findById(catalogSet.themeId)
-            ?: themes.save(catalog.findTheme(catalogSet.themeId) ?: throw UnknownLegoSetException(setNumber))
+            ?: themes.save(catalog.findTheme(catalogSet.themeId) ?: throw UnknownLegoSetException(normalized))
 
         val legoSet = LegoSet(
             setNumber = catalogSet.setNumber,
@@ -51,16 +47,15 @@ class LegoSetService(
             releaseYear = catalogSet.releaseYear.toShort(),
             pieceCount = catalogSet.pieceCount,
             imageUrl = catalogSet.imageUrl,
-            status = request.status,
+            status = status,
         )
-        return legoSets.add(user, legoSet).toResponse()
+        return legoSets.add(user, legoSet)
     }
 
     @Transactional
-    fun update(user: User, setNumber: String, request: UpdateLegoSetRequest): LegoSetResponse {
+    fun updateStatus(user: User, setNumber: String, status: LegoSetStatus): LegoSet {
         val normalized = normalize(setNumber)
-        val legoSet = legoSets.updateStatus(user, normalized, request.status) ?: throw LegoSetNotFoundException(normalized)
-        return legoSet.toResponse()
+        return legoSets.updateStatus(user, normalized, status) ?: throw LegoSetNotFoundException(normalized)
     }
 
     /**
@@ -68,13 +63,13 @@ class LegoSetService(
      * only the first succeeds and the second gets a conflict.
      */
     @Transactional
-    fun gift(user: User, setNumber: String): LegoSetResponse {
+    fun gift(user: User, setNumber: String): LegoSet {
         val normalized = normalize(setNumber)
         if (!legoSets.updateStatusIf(user, normalized, from = LegoSetStatus.WISHLIST, to = LegoSetStatus.GIFTED)) {
-            getOrThrow(user, normalized) // 404 when the set isn't on the shelf
+            getOrThrow(user, normalized) // not found when the set isn't on the shelf
             throw LegoSetNotOnWishlistException(normalized)
         }
-        return getOrThrow(user, normalized).toResponse()
+        return getOrThrow(user, normalized)
     }
 
     @Transactional

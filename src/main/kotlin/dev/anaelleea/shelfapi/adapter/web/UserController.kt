@@ -28,6 +28,7 @@ class UserController(private val service: UserService) {
     @Operation(summary = "Invite a user")
     @SecurityRequirement(name = "firebase")
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@Valid @RequestBody request: CreateUserRequest) = service.create(request)
+    fun create(@Valid @RequestBody request: CreateUserRequest) =
+        service.create(request.firebaseUid, request.handle).toResponse()
 
 }

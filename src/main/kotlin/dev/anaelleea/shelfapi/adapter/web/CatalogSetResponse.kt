@@ -1,5 +1,7 @@
 package dev.anaelleea.shelfapi.adapter.web
 
+import dev.anaelleea.shelfapi.domain.CatalogSearchResult
+
 /** A set from the Rebrickable catalog, as returned by search. */
 data class CatalogSetResponse(
     val setNumber: String,
@@ -12,4 +14,14 @@ data class CatalogSetResponse(
     val imageUrl: String?,
     /** Whether the set is already on the signed-in user's shelf. */
     val owned: Boolean,
+)
+
+fun CatalogSearchResult.toResponse() = CatalogSetResponse(
+    setNumber = set.setNumber,
+    name = set.name,
+    theme = themeName,
+    releaseYear = set.releaseYear,
+    pieceCount = set.pieceCount,
+    imageUrl = set.imageUrl,
+    owned = owned,
 )
