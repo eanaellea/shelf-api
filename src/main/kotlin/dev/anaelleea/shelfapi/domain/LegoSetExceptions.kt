@@ -1,32 +1,12 @@
 package dev.anaelleea.shelfapi.domain
 
-import org.springframework.http.HttpStatus
-import org.springframework.http.ProblemDetail
-import org.springframework.web.ErrorResponseException
+// The web adapter turns these into HTTP responses, see ProblemDetailsHandler.
 
-// ErrorResponseException is rendered as problem details (application/problem+json) by Spring MVC.
+class LegoSetNotFoundException(setNumber: String) : RuntimeException("LEGO set $setNumber not found")
 
-class LegoSetNotFoundException(setNumber: String) :
-    ErrorResponseException(HttpStatus.NOT_FOUND, problem(HttpStatus.NOT_FOUND, "LEGO set $setNumber not found"), null)
-
-class LegoSetAlreadyExistsException(setNumber: String) :
-    ErrorResponseException(HttpStatus.CONFLICT, problem(HttpStatus.CONFLICT, "LEGO set $setNumber already exists"), null)
+class LegoSetAlreadyExistsException(setNumber: String) : RuntimeException("LEGO set $setNumber already exists")
 
 class LegoSetNotOnWishlistException(setNumber: String) :
-    ErrorResponseException(
-        HttpStatus.CONFLICT,
-        problem(HttpStatus.CONFLICT, "LEGO set $setNumber is not on the wishlist (it may already be gifted)"),
-        null,
-    )
+    RuntimeException("LEGO set $setNumber is not on the wishlist (it may already be gifted)")
 
-class UnknownLegoSetException(setNumber: String) :
-    ErrorResponseException(
-        HttpStatus.UNPROCESSABLE_CONTENT,
-        problem(HttpStatus.UNPROCESSABLE_CONTENT, "Rebrickable has no LEGO set $setNumber"),
-        null,
-    )
-
-class RebrickableUnavailableException(cause: Throwable) :
-    ErrorResponseException(HttpStatus.BAD_GATEWAY, problem(HttpStatus.BAD_GATEWAY, "Rebrickable request failed"), cause)
-
-private fun problem(status: HttpStatus, detail: String) = ProblemDetail.forStatusAndDetail(status, detail)
+class UnknownLegoSetException(setNumber: String) : RuntimeException("Rebrickable has no LEGO set $setNumber")

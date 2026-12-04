@@ -2,17 +2,15 @@ package dev.anaelleea.shelfapi.adapter.web
 
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableCdn
 import dev.anaelleea.shelfapi.adapter.rebrickable.THUMBNAIL_SIZE
-import dev.anaelleea.shelfapi.domain.RebrickableUnavailableException
+import dev.anaelleea.shelfapi.domain.CatalogUnavailableException
+import dev.anaelleea.shelfapi.domain.ImageNotFoundException
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.CacheControl
-import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
-import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
@@ -58,10 +56,10 @@ class ImageController(
             throw ImageNotFoundException()
         } catch (e: RestClientException) {
             log.warn("Rebrickable image request failed: {}", e.message)
-            throw RebrickableUnavailableException(e)
+            throw CatalogUnavailableException(e)
         }
         val contentType = image.headers.contentType?.takeIf { it.type == "image" }
-            ?: throw RebrickableUnavailableException(IllegalStateException("Not an image: ${image.headers.contentType}"))
+            ?: throw CatalogUnavailableException(IllegalStateException("Not an image: ${image.headers.contentType}"))
 
         return ResponseEntity.ok()
             // Thumbnails come as "image/jpeg; charset=utf-8", which means nothing for an image.
@@ -77,10 +75,3 @@ class ImageController(
     }
 
 }
-
-class ImageNotFoundException :
-    ErrorResponseException(
-        HttpStatus.NOT_FOUND,
-        ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Image not found"),
-        null,
-    )

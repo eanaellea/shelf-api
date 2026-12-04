@@ -4,8 +4,8 @@ import dev.anaelleea.shelfapi.adapter.persistence.LegoSetRepository
 import dev.anaelleea.shelfapi.adapter.persistence.LegoThemeRepository
 import dev.anaelleea.shelfapi.adapter.rebrickable.RebrickableApi
 import dev.anaelleea.shelfapi.adapter.web.CatalogSetResponse
+import dev.anaelleea.shelfapi.domain.CatalogUnavailableException
 import dev.anaelleea.shelfapi.domain.LegoTheme
-import dev.anaelleea.shelfapi.domain.RebrickableUnavailableException
 import dev.anaelleea.shelfapi.domain.User
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -60,7 +60,7 @@ class CatalogService(
             call()
         } catch (e: RestClientException) {
             log.warn("Rebrickable catalog request failed: {}", e.message)
-            throw RebrickableUnavailableException(e)
+            throw CatalogUnavailableException(e)
         }
 
     private companion object {

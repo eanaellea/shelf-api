@@ -7,13 +7,13 @@ import dev.anaelleea.shelfapi.adapter.web.AddLegoSetRequest
 import dev.anaelleea.shelfapi.adapter.web.LegoSetResponse
 import dev.anaelleea.shelfapi.adapter.web.UpdateLegoSetRequest
 import dev.anaelleea.shelfapi.adapter.web.toResponse
+import dev.anaelleea.shelfapi.domain.CatalogUnavailableException
 import dev.anaelleea.shelfapi.domain.LegoSet
 import dev.anaelleea.shelfapi.domain.LegoSetAlreadyExistsException
 import dev.anaelleea.shelfapi.domain.LegoSetNotFoundException
 import dev.anaelleea.shelfapi.domain.LegoSetNotOnWishlistException
 import dev.anaelleea.shelfapi.domain.LegoSetStatus
 import dev.anaelleea.shelfapi.domain.LegoTheme
-import dev.anaelleea.shelfapi.domain.RebrickableUnavailableException
 import dev.anaelleea.shelfapi.domain.UnknownLegoSetException
 import dev.anaelleea.shelfapi.domain.User
 import org.slf4j.Logger
@@ -108,7 +108,7 @@ class LegoSetService(
             throw UnknownLegoSetException(setNumber)
         } catch (e: RestClientException) {
             log.warn("Rebrickable request for {} failed: {}", setNumber, e.message)
-            throw RebrickableUnavailableException(e)
+            throw CatalogUnavailableException(e)
         }
 
     /** "10281" -> "10281-1": Rebrickable needs the variant suffix, and most sets only have variant 1. */
