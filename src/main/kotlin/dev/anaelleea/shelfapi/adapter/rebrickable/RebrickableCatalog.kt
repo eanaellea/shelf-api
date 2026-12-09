@@ -14,35 +14,47 @@ import org.springframework.web.client.RestClientException
 @Component
 class RebrickableCatalog(private val api: RebrickableApi) : SetCatalog {
 
-    override fun search(query: String) =
-        call { api.searchSets(query, ordering = "-year", pageSize = SEARCH_PAGE_SIZE) }.results.map { it.toCatalogSet() }
-
-    override fun findSet(setNumber: String) = callOrNull { api.getSet(setNumber) }?.toCatalogSet()
-
-    override fun findTheme(id: Int) = callOrNull { api.getTheme(id) }?.let { LegoTheme(it.id, it.name) }
-
-    override fun findAllThemes() = call { api.getThemes(pageSize = THEMES_PAGE_SIZE) }.results.map { LegoTheme(it.id, it.name) }
-
-    private fun <T> call(request: () -> T): T =
+    override fun search(query: String): List<CatalogSet> {
         try {
-            request()
+            val page = api.searchSets(query, ordering = "-year", pageSize = SEARCH_PAGE_SIZE)
+            return page.results.map { it.toCatalogSet() }
         } catch (e: RestClientException) {
-            throw unavailable(e)
+            log.warn("Rebrickable catalog request failed: {}", e.message)
+            throw CatalogUnavailableException(e)
         }
+    }
 
-    /** Like [call], but returns null when Rebrickable answers 404 Not Found. */
-    private fun <T> callOrNull(request: () -> T): T? =
+    override fun findSet(setNumber: String): CatalogSet? {
         try {
-            request()
-        } catch (_: HttpClientErrorException.NotFound) {
-            null
+            return api.getSet(setNumber).toCatalogSet()
+        } catch (e: HttpClientErrorException.NotFound) {
+            return null
         } catch (e: RestClientException) {
-            throw unavailable(e)
+            log.warn("Rebrickable catalog request failed: {}", e.message)
+            throw CatalogUnavailableException(e)
         }
+    }
 
-    private fun unavailable(e: RestClientException): CatalogUnavailableException {
-        log.warn("Rebrickable catalog request failed: {}", e.message)
-        return CatalogUnavailableException(e)
+    override fun findTheme(id: Int): LegoTheme? {
+        try {
+            val theme = api.getTheme(id)
+            return LegoTheme(theme.id, theme.name)
+        } catch (e: HttpClientErrorException.NotFound) {
+            return null
+        } catch (e: RestClientException) {
+            log.warn("Rebrickable catalog request failed: {}", e.message)
+            throw CatalogUnavailableException(e)
+        }
+    }
+
+    override fun findAllThemes(): List<LegoTheme> {
+        try {
+            val page = api.getThemes(pageSize = THEMES_PAGE_SIZE)
+            return page.results.map { LegoTheme(it.id, it.name) }
+        } catch (e: RestClientException) {
+            log.warn("Rebrickable catalog request failed: {}", e.message)
+            throw CatalogUnavailableException(e)
+        }
     }
 
     private fun RebrickableSet.toCatalogSet() = CatalogSet(
